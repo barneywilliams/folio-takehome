@@ -303,6 +303,22 @@ table.data td.id {
     font-size: 0.95rem;
 }
 
+.form-actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.row-actions {
+    display: flex;
+    gap: 1rem;
+}
+
+.time-line {
+    color: var(--text-muted);
+    font-size: 0.85em;
+}
+
 .field-hint {
     font-weight: 400;
     color: var(--text-muted);

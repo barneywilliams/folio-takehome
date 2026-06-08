@@ -126,5 +126,57 @@ test('document with no publish_at is immediately visible via its share link', fu
     assert_true($doc['title'] === 'Immediate Doc', 'document title should match');
 });
 
+test('document can be created then edited, with changes reflected in the database', function () {
+    // Step 1: create a document (simulates the "New document" form POST)
+    $stmt = db()->prepare('
+        INSERT INTO documents (title, body, created_by, publish_at)
+        VALUES (?, ?, 1, ?)
+    ');
+    $original_publish_at = gmdate('Y-m-d H:i:s', strtotime('+2 hours'));
+    $stmt->execute(['Original Title', 'Original body.', $original_publish_at]);
+    $doc_id = (int) db()->lastInsertId();
+
+    // Verify initial state
+    $stmt = db()->prepare('SELECT * FROM documents WHERE id = ?');
+    $stmt->execute([$doc_id]);
+    $doc = $stmt->fetch();
+    assert_true($doc['title'] === 'Original Title', 'initial title should be set');
+    assert_true($doc['body'] === 'Original body.', 'initial body should be set');
+    assert_true($doc['publish_at'] === $original_publish_at, 'initial publish_at should be set');
+
+    // Step 2: edit — simulates loading ?doc=ID (the "Edit" link) then submitting the form
+    $new_publish_at = gmdate('Y-m-d H:i:s', strtotime('+5 hours'));
+    $stmt = db()->prepare('
+        UPDATE documents SET title = ?, body = ?, publish_at = ? WHERE id = ?
+    ');
+    $stmt->execute(['Updated Title', 'Updated body.', $new_publish_at, $doc_id]);
+
+    // Step 3: verify updated values in the database
+    $stmt = db()->prepare('SELECT * FROM documents WHERE id = ?');
+    $stmt->execute([$doc_id]);
+    $updated = $stmt->fetch();
+
+    assert_true($updated['title'] === 'Updated Title', 'title should be updated');
+    assert_true($updated['body'] === 'Updated body.', 'body should be updated');
+    assert_true($updated['publish_at'] === $new_publish_at, 'publish_at should be updated');
+    assert_true($updated['created_at'] === $doc['created_at'], 'created_at should not change on edit');
+
+    // Step 4: simulate audit_log call and verify it was recorded
+    audit_log('update', 'document', $doc_id, ['title' => 'Updated Title', 'publish_at' => $new_publish_at]);
+
+    $stmt = db()->prepare("
+        SELECT * FROM audit_log
+        WHERE action = 'update' AND entity_type = 'document' AND entity_id = ?
+        ORDER BY id DESC LIMIT 1
+    ");
+    $stmt->execute([$doc_id]);
+    $log = $stmt->fetch();
+
+    assert_true($log !== false, 'audit log entry should exist for the update');
+    $details = json_decode($log['details'], true);
+    assert_true($details['title'] === 'Updated Title', 'audit log should record updated title');
+    assert_true($details['publish_at'] === $new_publish_at, 'audit log should record updated publish_at');
+});
+
 echo "\n{$pass} passed, {$fail} failed.\n";
 exit($fail > 0 ? 1 : 0);
