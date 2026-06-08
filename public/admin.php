@@ -40,7 +40,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         audit_log('update', 'document', $editing['id'], ['title' => $title, 'publish_at' => $publish_at, 'slug' => $slug]);
 
-        header('Location: /admin.php?updated=' . $editing['id']);
+        $q = trim($_POST['q'] ?? '');
+        header('Location: /admin.php?updated=' . $editing['id'] . ($q !== '' ? '&q=' . urlencode($q) : ''));
         exit;
     } else {
         $slug = $slug !== '' ? unique_slug($slug) : null;
@@ -69,12 +70,26 @@ if ($formPublishAtUtc !== null) {
     $formPublishAtUtc = str_replace(' ', 'T', $formPublishAtUtc) . 'Z';
 }
 
-$docs = db()->query('
-    SELECT d.*, s.name AS creator_name
-    FROM documents d
-    JOIN staff s ON s.id = d.created_by
-    ORDER BY d.created_at DESC
-')->fetchAll();
+$search = trim($_GET['q'] ?? '');
+if ($search !== '') {
+    $like = '%' . $search . '%';
+    $stmt = db()->prepare('
+        SELECT d.*, s.name AS creator_name
+        FROM documents d
+        JOIN staff s ON s.id = d.created_by
+        WHERE d.title LIKE ? OR d.slug LIKE ?
+        ORDER BY d.created_at DESC
+    ');
+    $stmt->execute([$like, $like]);
+    $docs = $stmt->fetchAll();
+} else {
+    $docs = db()->query('
+        SELECT d.*, s.name AS creator_name
+        FROM documents d
+        JOIN staff s ON s.id = d.created_by
+        ORDER BY d.created_at DESC
+    ')->fetchAll();
+}
 
 render_header('Admin', $staff);
 ?>
@@ -99,6 +114,7 @@ render_header('Admin', $staff);
     <form method="post">
         <?php if ($editing): ?>
             <input type="hidden" name="doc_id" value="<?= (int) $editing['id'] ?>">
+            <input type="hidden" name="q" value="<?= h($search) ?>">
         <?php endif ?>
         <div class="form-field">
             <label for="title">Title</label>
@@ -132,7 +148,17 @@ render_header('Admin', $staff);
 <section class="card">
     <h2 class="card-title">Documents</h2>
 
-    <?php if (empty($docs)): ?>
+    <form method="get" action="/admin.php" class="search-form">
+        <input type="search" name="q" value="<?= h($search) ?>" placeholder="Search by title or slug…" class="search-input">
+        <button type="submit" class="btn btn-secondary">Search</button>
+        <?php if ($search !== ''): ?>
+            <a href="/admin.php" class="btn-link">Clear</a>
+        <?php endif ?>
+    </form>
+
+    <?php if ($search !== '' && empty($docs)): ?>
+        <p class="empty">No documents match "<?= h($search) ?>".</p>
+    <?php elseif (empty($docs)): ?>
         <p class="empty">No documents yet.</p>
     <?php else: ?>
         <table class="data">
@@ -156,7 +182,7 @@ render_header('Admin', $staff);
                         <td><?php if ($d['publish_at']): ?><time datetime="<?= h(str_replace(' ', 'T', $d['publish_at']) . 'Z') ?>"><?= h($d['publish_at']) ?></time><?php else: ?><span class="muted">Immediate</span><?php endif ?></td>
                         <td>
                             <div class="row-actions">
-                                <a href="/admin.php?doc=<?= (int) $d['id'] ?>#doc-form" class="btn-link">Edit</a>
+                                <a href="/admin.php?doc=<?= (int) $d['id'] ?><?= $search !== '' ? '&q=' . urlencode($search) : '' ?>#doc-form" class="btn-link">Edit</a>
                                 <a href="/share.php?doc=<?= (int) $d['id'] ?>" class="btn-link">Share →</a>
                             </div>
                         </td>
@@ -192,7 +218,7 @@ document.querySelectorAll('time[datetime]').forEach(function (el) {
     el.innerHTML = date + '<br><span class="time-line">' + time + '</span>';
 });
 
-document.querySelector('form').addEventListener('submit', function () {
+document.querySelector('#doc-form form').addEventListener('submit', function () {
     const input = document.getElementById('publish_at');
     if (!input.value) return;
 

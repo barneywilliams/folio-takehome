@@ -37,7 +37,7 @@ Three customer-requested features from the README:
 
 2. **Human-readable document IDs** — ✅ Done. Optional `slug` field on `documents` via migration. Admin form has a slug input with live character validation (strips invalid chars, max 30). `view.php` accepts `?slug=` in addition to `?token=`. Collision handling via `unique_slug()` in `bootstrap.php` (appends random 4-char hex suffix). Audit-logged on create and edit. Public-link sharing logs type `slug` to audit_log; private token sharing logs type `token`.
 
-3. **Share by name** — ⬜ Not started. Search/filter on the admin documents list by title. SQLite `LIKE` or FTS5 are available options.
+3. **Share by name** — ✅ Done. Search form in the Documents section filters by title or slug using a parameterized SQLite `LIKE` (`%query%`). GET-based (`?q=`), server-side, no JS required. Case-insensitive for ASCII (SQLite default). "Clear" link shown when a filter is active. Distinct empty-state messages for no-match vs no-documents. Edit link preserves `?q=` so the filtered list stays visible while editing; redirect after save also carries `q` back.
 
 ## Requirements
 

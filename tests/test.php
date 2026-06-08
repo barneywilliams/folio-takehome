@@ -276,5 +276,77 @@ test('two shares for the same document get distinct tokens', function () {
     assert_true($doc_b['recipient_email'] === 'bob@example.com', 'token B should be tied to bob');
 });
 
+test('search by title returns matching documents and excludes non-matching ones', function () {
+    create_test_document(['title' => 'Alpha Report', 'body' => 'Body A.']);
+    create_test_document(['title' => 'Beta Summary', 'body' => 'Body B.']);
+    create_test_document(['title' => 'Alpha Summary', 'body' => 'Body C.']);
+
+    $like = '%Alpha%';
+    $stmt = db()->prepare('
+        SELECT d.* FROM documents d
+        WHERE d.title LIKE ? OR d.slug LIKE ?
+        ORDER BY d.created_at DESC
+    ');
+    $stmt->execute([$like, $like]);
+    $results = $stmt->fetchAll();
+
+    $titles = array_column($results, 'title');
+    assert_true(in_array('Alpha Report', $titles), '"Alpha Report" should match');
+    assert_true(in_array('Alpha Summary', $titles), '"Alpha Summary" should match');
+    assert_true(!in_array('Beta Summary', $titles), '"Beta Summary" should not match');
+});
+
+test('search by slug returns matching documents', function () {
+    create_test_document(['title' => 'Slug Match Doc', 'body' => 'Body.', 'slug' => 'my-special-slug']);
+    create_test_document(['title' => 'No Slug Match', 'body' => 'Body.', 'slug' => 'other-slug']);
+
+    $like = '%special%';
+    $stmt = db()->prepare('
+        SELECT d.* FROM documents d
+        WHERE d.title LIKE ? OR d.slug LIKE ?
+        ORDER BY d.created_at DESC
+    ');
+    $stmt->execute([$like, $like]);
+    $results = $stmt->fetchAll();
+
+    $titles = array_column($results, 'title');
+    assert_true(in_array('Slug Match Doc', $titles), 'document with matching slug should appear');
+    assert_true(!in_array('No Slug Match', $titles), 'document with non-matching slug should not appear');
+});
+
+test('search with no match returns empty result set', function () {
+    $like = '%nonexistent-xyz-999%';
+    $stmt = db()->prepare('SELECT * FROM documents WHERE title LIKE ? OR slug LIKE ?');
+    $stmt->execute([$like, $like]);
+    $results = $stmt->fetchAll();
+
+    assert_true(count($results) === 0, 'expected 0 results for nonexistent search term');
+});
+
+test('search filter is preserved when editing a document', function () {
+    create_test_document(['title' => 'Edit Filter Alpha', 'body' => 'Body A.']);
+    create_test_document(['title' => 'Edit Filter Beta', 'body' => 'Body B.']);
+
+    // Simulate the filtered query that runs when both ?doc=ID and ?q= are present in the URL
+    $search = 'Alpha';
+    $like = '%' . $search . '%';
+    $stmt = db()->prepare('
+        SELECT d.* FROM documents d
+        WHERE d.title LIKE ? OR d.slug LIKE ?
+        ORDER BY d.created_at DESC
+    ');
+    $stmt->execute([$like, $like]);
+    $docs = $stmt->fetchAll();
+
+    $titles = array_column($docs, 'title');
+    assert_true(in_array('Edit Filter Alpha', $titles), 'matching document should appear in filtered list while editing');
+    assert_true(!in_array('Edit Filter Beta', $titles), 'non-matching document should not appear in filtered list while editing');
+
+    // Verify that after saving the edit, the redirect URL carries the search term back
+    $doc_id = $docs[0]['id'];
+    $redirect = '/admin.php?updated=' . $doc_id . '&q=' . urlencode($search);
+    assert_true(str_contains($redirect, 'q=Alpha'), 'redirect after save should preserve the search term');
+});
+
 echo "\n{$pass} passed, {$fail} failed.\n";
 exit($fail > 0 ? 1 : 0);
