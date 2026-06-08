@@ -348,5 +348,36 @@ test('search filter is preserved when editing a document', function () {
     assert_true(str_contains($redirect, 'q=Alpha'), 'redirect after save should preserve the search term');
 });
 
+test('deleting a document removes it and its shares, and is audit logged', function () {
+    $doc_id = create_test_document(['title' => 'Doc To Delete', 'body' => 'Will be gone.']);
+    create_test_share($doc_id, 'a@example.com');
+    create_test_share($doc_id, 'b@example.com');
+
+    $stmt = db()->prepare('SELECT COUNT(*) FROM shares WHERE document_id = ?');
+    $stmt->execute([$doc_id]);
+    assert_true((int) $stmt->fetchColumn() === 2, 'should have 2 shares before deletion');
+
+    $result = delete_document($doc_id);
+    assert_true($result === true, 'delete_document() should return true for an existing document');
+
+    $stmt = db()->prepare('SELECT COUNT(*) FROM documents WHERE id = ?');
+    $stmt->execute([$doc_id]);
+    assert_true((int) $stmt->fetchColumn() === 0, 'document should be deleted');
+
+    $stmt = db()->prepare('SELECT COUNT(*) FROM shares WHERE document_id = ?');
+    $stmt->execute([$doc_id]);
+    assert_true((int) $stmt->fetchColumn() === 0, 'shares should be deleted with the document');
+
+    $stmt = db()->prepare("SELECT * FROM audit_log WHERE action = 'delete' AND entity_type = 'document' AND entity_id = ?");
+    $stmt->execute([$doc_id]);
+    $log = $stmt->fetch();
+    assert_true($log !== false, 'deletion should be recorded in the audit log');
+    $details = json_decode($log['details'], true);
+    assert_true($details['title'] === 'Doc To Delete', 'audit log should record the document title');
+
+    $again = delete_document($doc_id);
+    assert_true($again === false, 'delete_document() should return false for a non-existent document');
+});
+
 echo "\n{$pass} passed, {$fail} failed.\n";
 exit($fail > 0 ? 1 : 0);

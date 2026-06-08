@@ -47,6 +47,19 @@ function h(string $s): string {
     return htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
 }
 
+function delete_document(int $id): bool {
+    $stmt = db()->prepare('SELECT * FROM documents WHERE id = ?');
+    $stmt->execute([$id]);
+    $doc = $stmt->fetch();
+    if (!$doc) {
+        return false;
+    }
+    audit_log('delete', 'document', $id, ['title' => $doc['title']]);
+    db()->prepare('DELETE FROM shares WHERE document_id = ?')->execute([$id]);
+    db()->prepare('DELETE FROM documents WHERE id = ?')->execute([$id]);
+    return true;
+}
+
 function unique_slug(string $base, ?int $excludeId = null): string {
     $sql = 'SELECT 1 FROM documents WHERE slug = ?' . ($excludeId !== null ? ' AND id != ?' : '');
     $stmt = db()->prepare($sql);

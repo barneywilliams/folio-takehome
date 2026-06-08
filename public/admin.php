@@ -15,6 +15,14 @@ if ($editDocId > 0) {
     $editing = $stmt->fetch() ?: null;
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete') {
+    $deleteId = (int) ($_POST['doc_id'] ?? 0);
+    delete_document($deleteId);
+    $q = trim($_POST['q'] ?? '');
+    header('Location: /admin.php?deleted=' . $deleteId . ($q !== '' ? '&q=' . urlencode($q) : ''));
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $title = trim($_POST['title'] ?? '');
     $body = trim($_POST['body'] ?? '');
@@ -105,6 +113,10 @@ render_header('Admin', $staff);
     <div class="banner banner-success">Document #<?= (int) $_GET['updated'] ?> updated.</div>
 <?php endif ?>
 
+<?php if (!empty($_GET['deleted'])): ?>
+    <div class="banner banner-success">Document #<?= (int) $_GET['deleted'] ?> deleted.</div>
+<?php endif ?>
+
 <?php if ($error): ?>
     <div class="banner banner-error"><?= h($error) ?></div>
 <?php endif ?>
@@ -184,6 +196,13 @@ render_header('Admin', $staff);
                             <div class="row-actions">
                                 <a href="/admin.php?doc=<?= (int) $d['id'] ?><?= $search !== '' ? '&q=' . urlencode($search) : '' ?>#doc-form" class="btn-link">Edit</a>
                                 <a href="/share.php?doc=<?= (int) $d['id'] ?>" class="btn-link">Share →</a>
+                                <form method="post" style="display:inline">
+                                    <input type="hidden" name="action" value="delete">
+                                    <input type="hidden" name="doc_id" value="<?= (int) $d['id'] ?>">
+                                    <input type="hidden" name="q" value="<?= h($search) ?>">
+                                    <button type="submit" class="btn-link btn-link-danger"
+                                            onclick="return confirm('Delete "<?= h(addslashes($d['title'])) ?>"? This will also remove all share links.')">Delete</button>
+                                </form>
                             </div>
                         </td>
                     </tr>
@@ -205,7 +224,7 @@ if (publishInput.dataset.utc) {
 const slugInput = document.getElementById('slug');
 slugInput.addEventListener('input', function () {
     const pos = this.selectionStart;
-    const cleaned = this.value.replace(/[^a-zA-Z0-9_-]/g, '');
+    const cleaned = this.value.replace(new RegExp('[^a-zA-Z0-9_\\-]', 'g'), '');
     const removed = this.value.length - cleaned.length;
     this.value = cleaned;
     this.setSelectionRange(pos - removed, pos - removed);
