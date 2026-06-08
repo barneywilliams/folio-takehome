@@ -22,6 +22,7 @@ if (!$doc) {
 
 $error = null;
 $created_token = null;
+$created_token_email = null;
 $slug_shared_email = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -45,6 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'type' => 'token',
             ]);
             $created_token = $token;
+            $created_token_email = $email;
         }
     } elseif ($type === 'slug') {
         $email = trim($_POST['email'] ?? '');
@@ -81,7 +83,7 @@ render_header('Share · ' . $doc['title'], $staff);
     <?php if ($created_token): ?>
         <?php $tokenUrl = 'http://' . $_SERVER['HTTP_HOST'] . '/view.php?token=' . $created_token; ?>
         <div class="banner banner-success">
-            Share link ready:
+            Shared with <?= h($created_token_email) ?>:
             <a href="<?= h($tokenUrl) ?>" target="_blank"><code><?= h($tokenUrl) ?></code></a>
         </div>
     <?php endif ?>
@@ -107,14 +109,14 @@ render_header('Share · ' . $doc['title'], $staff);
 
         <?php if ($slug_shared_email): ?>
             <div class="banner banner-success">
-                Logged<?= is_string($slug_shared_email) ? ' — shared with ' . h($slug_shared_email) : '' ?>.
+                <?= is_string($slug_shared_email) ? 'Shared with ' . h($slug_shared_email) . '.' : 'Sent.' ?>
             </div>
         <?php endif ?>
 
         <form method="post">
             <input type="hidden" name="type" value="slug">
             <div class="form-field">
-                <label for="slug-email">Recipient email <span class="field-hint">(optional — for your records)</span></label>
+                <label for="slug-email">Recipient email</label>
                 <input type="email" id="slug-email" name="email">
             </div>
             <button type="submit" class="btn btn-secondary">Send public link</button>

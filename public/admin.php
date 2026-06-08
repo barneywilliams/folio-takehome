@@ -176,7 +176,7 @@ render_header('Admin', $staff);
                 <?php foreach ($docs as $d): ?>
                     <tr>
                         <td class="id">#<?= (int) $d['id'] ?></td>
-                        <td><?= h($d['title']) ?></td>
+                        <td title="<?= h($d['title']) ?>"><?= h(mb_strlen($d['title']) > 30 ? mb_substr($d['title'], 0, 30) . '…' : $d['title']) ?></td>
                         <td class="slug"><?php if ($d['slug']): ?><a href="/view.php?slug=<?= urlencode($d['slug']) ?>"><?= h($d['slug']) ?></a><?php endif ?></td>
                         <td><?= h($d['creator_name']) ?></td>
                         <td><?php if ($d['publish_at']): ?><time datetime="<?= h(str_replace(' ', 'T', $d['publish_at']) . 'Z') ?>"><?= h($d['publish_at']) ?></time><?php else: ?><span class="muted">Immediate</span><?php endif ?></td>
