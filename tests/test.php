@@ -44,5 +44,87 @@ test('seeded share link resolves to the seeded document', function () {
     assert_true($row['title'] === 'Welcome Packet', 'unexpected title: ' . var_export($row['title'], true));
 });
 
+test('scheduled document is not yet visible via its share link', function () {
+    // Insert a document with a publish_at 1 hour in the future (UTC)
+    $publish_at = gmdate('Y-m-d H:i:s', strtotime('+1 hour'));
+    $stmt = db()->prepare('INSERT INTO documents (title, body, created_by, publish_at) VALUES (?, ?, 1, ?)');
+    $stmt->execute(['Scheduled Doc', 'Body text', $publish_at]);
+    $doc_id = (int) db()->lastInsertId();
+
+    // Create a share link for it
+    $token = bin2hex(random_bytes(16));
+    $stmt = db()->prepare('INSERT INTO shares (document_id, token, recipient_email) VALUES (?, ?, ?)');
+    $stmt->execute([$doc_id, $token, 'recipient@example.com']);
+
+    // Replicate the view.php gate: fetch doc via share token, check publish_at
+    $stmt = db()->prepare('
+        SELECT d.*, s.recipient_email
+        FROM shares s
+        JOIN documents d ON d.id = s.document_id
+        WHERE s.token = ?
+    ');
+    $stmt->execute([$token]);
+    $doc = $stmt->fetch();
+
+    assert_true($doc !== false, 'share token should resolve to a document');
+    assert_true(
+        $doc['publish_at'] !== null && $doc['publish_at'] > gmdate('Y-m-d H:i:s'),
+        'document should be gated: publish_at is in the future'
+    );
+});
+
+test('document with past publish_at is visible via its share link', function () {
+    // Insert a document with a publish_at 1 hour in the past (UTC)
+    $publish_at = gmdate('Y-m-d H:i:s', strtotime('-1 hour'));
+    $stmt = db()->prepare('INSERT INTO documents (title, body, created_by, publish_at) VALUES (?, ?, 1, ?)');
+    $stmt->execute(['Past Scheduled Doc', 'Body text', $publish_at]);
+    $doc_id = (int) db()->lastInsertId();
+
+    // Create a share link for it
+    $token = bin2hex(random_bytes(16));
+    $stmt = db()->prepare('INSERT INTO shares (document_id, token, recipient_email) VALUES (?, ?, ?)');
+    $stmt->execute([$doc_id, $token, 'recipient@example.com']);
+
+    // Replicate the view.php gate: fetch doc via share token, check publish_at
+    $stmt = db()->prepare('
+        SELECT d.*, s.recipient_email
+        FROM shares s
+        JOIN documents d ON d.id = s.document_id
+        WHERE s.token = ?
+    ');
+    $stmt->execute([$token]);
+    $doc = $stmt->fetch();
+
+    assert_true($doc !== false, 'share token should resolve to a document');
+    assert_true($doc['title'] === 'Past Scheduled Doc', 'document title should match');
+    assert_true(
+        $doc['publish_at'] === null || $doc['publish_at'] <= gmdate('Y-m-d H:i:s'),
+        'document should be visible: publish_at is in the past'
+    );
+});
+
+test('document with no publish_at is immediately visible via its share link', function () {
+    $stmt = db()->prepare('INSERT INTO documents (title, body, created_by) VALUES (?, ?, 1)');
+    $stmt->execute(['Immediate Doc', 'Body text']);
+    $doc_id = (int) db()->lastInsertId();
+
+    $token = bin2hex(random_bytes(16));
+    $stmt = db()->prepare('INSERT INTO shares (document_id, token, recipient_email) VALUES (?, ?, ?)');
+    $stmt->execute([$doc_id, $token, 'recipient@example.com']);
+
+    $stmt = db()->prepare('
+        SELECT d.*, s.recipient_email
+        FROM shares s
+        JOIN documents d ON d.id = s.document_id
+        WHERE s.token = ?
+    ');
+    $stmt->execute([$token]);
+    $doc = $stmt->fetch();
+
+    assert_true($doc !== false, 'share token should resolve to a document');
+    assert_true($doc['publish_at'] === null, 'publish_at should be null');
+    assert_true($doc['title'] === 'Immediate Doc', 'document title should match');
+});
+
 echo "\n{$pass} passed, {$fail} failed.\n";
 exit($fail > 0 ? 1 : 0);

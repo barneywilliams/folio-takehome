@@ -27,13 +27,13 @@ This is a plain PHP + SQLite app with no framework, no autoloader, and no packag
 
 **Auth:** There is no real auth. `current_staff()` always returns `staff.id = 1` (Freddy Folio). All staff actions are attributed to this user.
 
-**Timezone:** Set to `America/Chicago` in `lib/bootstrap.php`. All `datetime('now')` SQLite values are UTC; display conversion is not currently handled.
+**Timezone:** `lib/bootstrap.php` sets `America/Chicago` as the PHP default. SQLite's `datetime('now')` is UTC. `publish_at` is also stored as UTC (via `gmdate`). Both are displayed in the browser's local timezone via `<time datetime="...">` elements reformatted by JS.
 
 ## Features to build
 
 Three customer-requested features from the README:
 
-1. **Scheduled publishing** — `publish_at` column on `documents`; `view.php` should gate on it and show a "not yet available" message. Admin UI needs a datetime picker on create. Log scheduling changes to `audit_log`.
+1. **Scheduled publishing** — ✅ Done. `publish_at` (UTC) on `documents` via migration. Admin form has a datetime-local picker with local→UTC JS conversion. `view.php` gates access and shows "not yet available" with local-timezone display. Audit-logged on creation. No edit-after-creation UI yet (scheduling changes can't be logged until that's built).
 
 2. **Human-readable document IDs** — a short, readable slug on each document. Consider collision handling, guessability vs. privacy, and how it interacts with the existing opaque share token on `shares.token`.
 

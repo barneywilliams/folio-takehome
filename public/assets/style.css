@@ -90,7 +90,7 @@ a:hover { color: var(--accent-hover); }
 }
 
 .container {
-    max-width: 720px;
+    max-width: 1000px;
     margin: 2.5rem auto;
     padding: 0 1.5rem;
 }
@@ -301,6 +301,16 @@ table.data td.id {
     border-radius: var(--radius);
     margin: 0;
     font-size: 0.95rem;
+}
+
+.field-hint {
+    font-weight: 400;
+    color: var(--text-muted);
+}
+
+.muted {
+    color: var(--text-muted);
+    font-style: italic;
 }
 
 .empty {

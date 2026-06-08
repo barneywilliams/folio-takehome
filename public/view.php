@@ -27,6 +27,28 @@ if (!$doc) {
     exit;
 }
 
+if ($doc['publish_at'] !== null && $doc['publish_at'] > gmdate('Y-m-d H:i:s')) {
+    render_header('Not yet available');
+    ?>
+    <?php $iso = str_replace(' ', 'T', $doc['publish_at']) . 'Z'; ?>
+    <div class="centered-message">
+        <h1>Document not yet available</h1>
+        <p>This document will be available on <time datetime="<?= h($iso) ?>"><?= h(date('F j, Y \a\t g:i A T', strtotime($doc['publish_at'] . ' UTC'))) ?></time>.</p>
+    </div>
+    <script>
+    const el = document.querySelector('time[datetime]');
+    if (el) {
+        el.textContent = new Date(el.dateTime).toLocaleString(undefined, {
+            year: 'numeric', month: 'long', day: 'numeric',
+            hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
+        });
+    }
+    </script>
+    <?php
+    render_footer();
+    exit;
+}
+
 render_header($doc['title']);
 ?>
 
