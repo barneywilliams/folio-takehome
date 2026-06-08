@@ -124,8 +124,14 @@ a:hover { color: var(--accent-hover); }
 .card-title {
     font-size: 1rem;
     font-weight: 600;
-    margin: 0 0 1rem;
+    margin: 0 0 0.5rem;
     color: var(--text);
+}
+
+.card-description {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    margin: 0 0 1rem;
 }
 
 .form-field {
@@ -186,6 +192,18 @@ a:hover { color: var(--accent-hover); }
     background: var(--accent-hover);
     border-color: var(--accent-hover);
     color: white;
+}
+
+.btn-secondary {
+    background: var(--surface);
+    color: var(--text);
+    border-color: var(--border-strong);
+}
+
+.btn-secondary:hover {
+    background: var(--bg);
+    border-color: var(--text-muted);
+    color: var(--text);
 }
 
 .btn-link {
@@ -279,6 +297,12 @@ table.data tr:last-child td {
     border-bottom: none;
 }
 
+table.data td.slug {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
 table.data td.id {
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;
@@ -317,6 +341,12 @@ table.data td.id {
 .time-line {
     color: var(--text-muted);
     font-size: 0.85em;
+}
+
+.field-warning {
+    margin: 0.4rem 0 0;
+    font-size: 0.85rem;
+    color: var(--warn-text);
 }
 
 .field-hint {

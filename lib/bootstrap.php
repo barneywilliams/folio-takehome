@@ -46,3 +46,19 @@ function random_token(int $bytes = 16): string {
 function h(string $s): string {
     return htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
 }
+
+function unique_slug(string $base, ?int $excludeId = null): string {
+    $sql = 'SELECT 1 FROM documents WHERE slug = ?' . ($excludeId !== null ? ' AND id != ?' : '');
+    $stmt = db()->prepare($sql);
+    $args = $excludeId !== null ? [$base, $excludeId] : [$base];
+    $stmt->execute($args);
+    if (!$stmt->fetch()) {
+        return $base;
+    }
+    do {
+        $candidate = $base . '-' . bin2hex(random_bytes(2));
+        $args[0] = $candidate;
+        $stmt->execute($args);
+    } while ($stmt->fetch());
+    return $candidate;
+}

@@ -3,16 +3,28 @@
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/layout.php';
 
-$token = $_GET['token'] ?? '';
+$doc = false;
+$recipientEmail = null;
 
-$stmt = db()->prepare('
-    SELECT d.*, s.recipient_email
-    FROM shares s
-    JOIN documents d ON d.id = s.document_id
-    WHERE s.token = ?
-');
-$stmt->execute([$token]);
-$doc = $stmt->fetch();
+if (!empty($_GET['slug'])) {
+    $stmt = db()->prepare('SELECT * FROM documents WHERE slug = ?');
+    $stmt->execute([$_GET['slug']]);
+    $doc = $stmt->fetch();
+} else {
+    $token = $_GET['token'] ?? '';
+    $stmt = db()->prepare('
+        SELECT d.*, s.recipient_email
+        FROM shares s
+        JOIN documents d ON d.id = s.document_id
+        WHERE s.token = ?
+    ');
+    $stmt->execute([$token]);
+    $row = $stmt->fetch();
+    if ($row) {
+        $recipientEmail = $row['recipient_email'];
+        $doc = $row;
+    }
+}
 
 if (!$doc) {
     http_response_code(404);
@@ -53,7 +65,9 @@ render_header($doc['title']);
 ?>
 
 <h1 class="page-title"><?= h($doc['title']) ?></h1>
-<p class="meta">Shared with <?= h($doc['recipient_email']) ?></p>
+<?php if ($recipientEmail): ?>
+    <p class="meta">Shared with <?= h($recipientEmail) ?></p>
+<?php endif ?>
 
 <pre class="doc-body"><?= h($doc['body']) ?></pre>
 

@@ -33,11 +33,11 @@ This is a plain PHP + SQLite app with no framework, no autoloader, and no packag
 
 Three customer-requested features from the README:
 
-1. **Scheduled publishing** — ✅ Done. `publish_at` (UTC) on `documents` via migration. Admin form has a datetime-local picker with local→UTC JS conversion. `view.php` gates access and shows "not yet available" with local-timezone display. Audit-logged on creation. No edit-after-creation UI yet (scheduling changes can't be logged until that's built).
+1. **Scheduled publishing** — ✅ Done. `publish_at` (UTC) on `documents` via migration. Admin form has a datetime-local picker with local→UTC JS conversion. `view.php` gates access on both `?token=` and `?slug=` paths and shows "not yet available" with local-timezone display. Audit-logged on create and update (with `publish_at` and `slug` in details). Edit UI reuses the New Document form (`?doc=ID`).
 
-2. **Human-readable document IDs** — a short, readable slug on each document. Consider collision handling, guessability vs. privacy, and how it interacts with the existing opaque share token on `shares.token`.
+2. **Human-readable document IDs** — ✅ Done. Optional `slug` field on `documents` via migration. Admin form has a slug input with live character validation (strips invalid chars, max 30). `view.php` accepts `?slug=` in addition to `?token=`. Collision handling via `unique_slug()` in `bootstrap.php` (appends random 4-char hex suffix). Audit-logged on create and edit. Public-link sharing logs type `slug` to audit_log; private token sharing logs type `token`.
 
-3. **Share by name** — search/filter on the admin documents list by title. SQLite `LIKE` or FTS5 are available options.
+3. **Share by name** — ⬜ Not started. Search/filter on the admin documents list by title. SQLite `LIKE` or FTS5 are available options.
 
 ## Requirements
 

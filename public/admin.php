@@ -22,27 +22,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $publish_at = trim($_POST['publish_at'] ?? '');
     $publish_at = $publish_at !== '' ? gmdate('Y-m-d H:i:s', strtotime($publish_at)) : null;
 
+    $slug = trim($_POST['slug'] ?? '');
+
     if ($title === '' || $body === '') {
         $error = 'Title and body are required.';
+    } elseif (strlen($slug) > 30) {
+        $error = 'Slug must be 30 characters or fewer.';
+    } elseif ($slug !== '' && !preg_match('/^[a-zA-Z0-9_-]+$/', $slug)) {
+        $error = 'Slug may only contain letters, numbers, hyphens, and underscores.';
     } elseif ($editing) {
-        $stmt = db()->prepare('
-            UPDATE documents SET title = ?, body = ?, publish_at = ? WHERE id = ?
-        ');
-        $stmt->execute([$title, $body, $publish_at, $editing['id']]);
+        $slug = $slug !== '' ? unique_slug($slug, $editing['id']) : null;
 
-        audit_log('update', 'document', $editing['id'], ['title' => $title, 'publish_at' => $publish_at]);
+        $stmt = db()->prepare('
+            UPDATE documents SET title = ?, body = ?, publish_at = ?, slug = ? WHERE id = ?
+        ');
+        $stmt->execute([$title, $body, $publish_at, $slug, $editing['id']]);
+
+        audit_log('update', 'document', $editing['id'], ['title' => $title, 'publish_at' => $publish_at, 'slug' => $slug]);
 
         header('Location: /admin.php?updated=' . $editing['id']);
         exit;
     } else {
+        $slug = $slug !== '' ? unique_slug($slug) : null;
+
         $stmt = db()->prepare('
-            INSERT INTO documents (title, body, created_by, publish_at)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO documents (title, body, created_by, publish_at, slug)
+            VALUES (?, ?, ?, ?, ?)
         ');
-        $stmt->execute([$title, $body, $staff['id'], $publish_at]);
+        $stmt->execute([$title, $body, $staff['id'], $publish_at, $slug]);
         $docId = (int) db()->lastInsertId();
 
-        audit_log('create', 'document', $docId, ['title' => $title, 'publish_at' => $publish_at]);
+        audit_log('create', 'document', $docId, ['title' => $title, 'publish_at' => $publish_at, 'slug' => $slug]);
 
         header('Location: /admin.php?created=' . $docId);
         exit;
@@ -52,6 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Form field values: posted values on error, loaded doc on edit, blank on create
 $formTitle    = $_POST['title'] ?? $editing['title'] ?? '';
 $formBody     = $_POST['body']  ?? $editing['body']  ?? '';
+$formSlug     = $_POST['slug']  ?? $editing['slug']  ?? '';
 // publish_at for the form: use the posted UTC string (on error) or the stored UTC value (on edit load)
 $formPublishAtUtc = $_POST['publish_at'] ?? $editing['publish_at'] ?? null;
 if ($formPublishAtUtc !== null) {
@@ -94,6 +105,13 @@ render_header('Admin', $staff);
             <input type="text" id="title" name="title" value="<?= h($formTitle) ?>" required>
         </div>
         <div class="form-field">
+            <label for="slug">Slug <span class="field-hint">(alphanumeric, hyphens, underscores — max 30 characters)</span></label>
+            <input type="text" id="slug" name="slug" value="<?= h($formSlug) ?>"
+                   pattern="[a-zA-Z0-9_-]+" maxlength="30"
+                   placeholder="Leave blank to disable public link">
+            <p class="field-warning">A document with a slug can be shared via a public link — anyone with the link can view it, no login required.</p>
+        </div>
+        <div class="form-field">
             <label for="body">Body</label>
             <textarea id="body" name="body" required><?= h($formBody) ?></textarea>
         </div>
@@ -113,6 +131,7 @@ render_header('Admin', $staff);
 
 <section class="card">
     <h2 class="card-title">Documents</h2>
+
     <?php if (empty($docs)): ?>
         <p class="empty">No documents yet.</p>
     <?php else: ?>
@@ -121,8 +140,8 @@ render_header('Admin', $staff);
                 <tr>
                     <th>ID</th>
                     <th>Title</th>
+                    <th>Slug</th>
                     <th>Creator</th>
-                    <th>Created</th>
                     <th>Publish At</th>
                     <th></th>
                 </tr>
@@ -132,8 +151,8 @@ render_header('Admin', $staff);
                     <tr>
                         <td class="id">#<?= (int) $d['id'] ?></td>
                         <td><?= h($d['title']) ?></td>
+                        <td class="slug"><?php if ($d['slug']): ?><a href="/view.php?slug=<?= urlencode($d['slug']) ?>"><?= h($d['slug']) ?></a><?php endif ?></td>
                         <td><?= h($d['creator_name']) ?></td>
-                        <td><time datetime="<?= h(str_replace(' ', 'T', $d['created_at']) . 'Z') ?>"><?= h($d['created_at']) ?></time></td>
                         <td><?php if ($d['publish_at']): ?><time datetime="<?= h(str_replace(' ', 'T', $d['publish_at']) . 'Z') ?>"><?= h($d['publish_at']) ?></time><?php else: ?><span class="muted">Immediate</span><?php endif ?></td>
                         <td>
                             <div class="row-actions">
@@ -155,6 +174,16 @@ if (publishInput.dataset.utc) {
     const d = new Date(publishInput.dataset.utc);
     publishInput.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
+
+// Strip invalid characters as the user types into the slug field
+const slugInput = document.getElementById('slug');
+slugInput.addEventListener('input', function () {
+    const pos = this.selectionStart;
+    const cleaned = this.value.replace(/[^a-zA-Z0-9_-]/g, '');
+    const removed = this.value.length - cleaned.length;
+    this.value = cleaned;
+    this.setSelectionRange(pos - removed, pos - removed);
+});
 
 document.querySelectorAll('time[datetime]').forEach(function (el) {
     const d = new Date(el.dateTime);
